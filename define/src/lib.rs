@@ -4,7 +4,7 @@ pub trait Parse: Sized {
     fn parse(input: &syn::parse::ParseBuffer) -> syn::Result<Self>;
 
     fn expect(name: &str, value: Option<Self>, input: &syn::DeriveInput) -> syn::Result<Self> {
-        value.ok_or_else(|| syn::Error::new_spanned(&input, format!("expected `{}`", name)))
+        value.ok_or_else(|| syn::Error::new_spanned(input, format!("expected `{}`", name)))
     }
 }
 

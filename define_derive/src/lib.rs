@@ -6,8 +6,8 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{parse_macro_input, Data, DeriveInput};
 
-const DEFINE: &'static str = "define";
-const ATTRIBUTES: &'static str = "attributes";
+const DEFINE: &str = "define";
+const ATTRIBUTES: &str = "attributes";
 
 fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
     let ident = &input.ident;
@@ -24,7 +24,7 @@ fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
         match &attr.meta {
             syn::Meta::Path(meta) => todo!(),
             syn::Meta::List(meta) => {
-                let e = meta.parse_nested_meta(|meta| {
+                meta.parse_nested_meta(|meta| {
                     if meta.path.is_ident(ATTRIBUTES) {
                         meta.parse_nested_meta(|meta| {
                             let Some(ident) = meta.path.get_ident() else {
