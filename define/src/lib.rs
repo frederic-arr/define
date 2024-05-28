@@ -1,5 +1,36 @@
 pub use define_derive::Define;
 
+pub trait Parse: Sized {
+    fn parse(input: &syn::parse::ParseBuffer) -> syn::Result<Self>;
+
+    fn expect(name: &str, value: Option<Self>, input: &syn::DeriveInput) -> syn::Result<Self> {
+        value.ok_or_else(|| syn::Error::new_spanned(&input, format!("expected `{}`", name)))
+    }
+}
+
+impl Parse for syn::Expr {
+    fn parse(input: &syn::parse::ParseBuffer) -> syn::Result<Self> {
+        input.parse()
+    }
+}
+
+impl<T> crate::Parse for Option<T>
+where
+    T: syn::parse::Parse,
+{
+    fn parse(input: &syn::parse::ParseBuffer) -> syn::Result<Self> {
+        if input.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(T::parse(input)?))
+        }
+    }
+
+    fn expect(_name: &str, value: Option<Self>, _input: &syn::DeriveInput) -> syn::Result<Self> {
+        Ok(value.unwrap_or_default())
+    }
+}
+
 // use syn::{Expr, Ident};
 
 // #[derive(Define)]

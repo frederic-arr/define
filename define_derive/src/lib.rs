@@ -28,7 +28,10 @@ fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
                     if meta.path.is_ident(ATTRIBUTES) {
                         meta.parse_nested_meta(|meta| {
                             let Some(ident) = meta.path.get_ident() else {
-                                return Err(syn::Error::new_spanned(&meta.path, "expected identifier"));
+                                return Err(syn::Error::new_spanned(
+                                    &meta.path,
+                                    "expected identifier",
+                                ));
                             };
 
                             attributes.push(ident.clone());
@@ -37,11 +40,11 @@ fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
                     }
                     Ok(())
                 })?;
-            },
+            }
             syn::Meta::NameValue(meta) => todo!(),
         }
 
-        dbg!(attributes);
+        // dbg!(attributes);
     }
 
     let fields_options = data.fields.iter().map(|field| {
@@ -58,7 +61,8 @@ fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
         let ty = &field.ty;
         quote! {
             if meta.path.is_ident(#name) {
-                let value: #ty = meta.value()?.parse()?;
+                let value = meta.value()?;
+                let value = <#ty as define::Parse>::parse(value)?;
                 #ident = Some(value);
             }
         }
@@ -67,11 +71,9 @@ fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
     let unwrap = data.fields.iter().map(|field| {
         let ident = &field.ident.as_ref().unwrap();
         let name = ident.to_string();
-        let span = ident.span();
+        let ty = &field.ty;
         quote! {
-            let Some(#ident) = #ident else {
-                return Err(syn::Error::new_spanned(&input, format!("expected `{}`", #name).as_str()));
-            };
+            let #ident = <#ty as define::Parse>::expect(#name, #ident, &input)?;
         }
     });
 
