@@ -92,7 +92,7 @@ fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
                     attr.parse_nested_meta(|meta| {
                         #(#parse_meta)*
                         Ok(())
-                    });
+                    })?;
                 }
 
                 #(#unwrap)*
@@ -100,6 +100,7 @@ fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
                 let this = Self {
                     #(#fields)*
                 };
+
                 Ok(this)
             }
         }
