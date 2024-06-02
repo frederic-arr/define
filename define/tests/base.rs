@@ -1,5 +1,4 @@
 use define::Define;
-// use syn::parse::Parse;
 
 mod structs {
     use super::*;
