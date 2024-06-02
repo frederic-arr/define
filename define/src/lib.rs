@@ -1,24 +1,50 @@
 pub use define_derive::Define;
+use syn::parse::Parse;
 
-pub trait Parse: Sized {
-    fn parse(input: &syn::parse::ParseBuffer) -> syn::Result<Self>;
+macro_rules! impl_value {
+    ($prefix:path [$($ty:ident)*]) => {
+        paste::paste! {
+            $(
+                impl Value<$prefix::$ty> for $prefix::$ty {
+                    fn try_parse(input: syn::parse::ParseStream) -> syn::Result<$prefix :: $ty> {
+                        $prefix::$ty::parse(input)
+                    }
+                }
+            )*
+        }
+    };
 
-    fn expect(name: &str, value: Option<Self>, input: &syn::DeriveInput) -> syn::Result<Self> {
-        value.ok_or_else(|| syn::Error::new_spanned(input, format!("expected `{}`", name)))
+    // (tokens[$($ty:ident)*]) => {
+    //     $(
+    //         impl Value<syn::$ty> for syn::$ty {
+    //             fn try_parse(input: syn::parse::ParseStream) -> syn::Result<syn::$ty> {
+    //                 syn::token::$ty::parse(input)
+    //             }
+    //         }
+    //     )*
+    // };
+}
+
+pub trait Value<T>: Sized {
+    fn try_parse(input: syn::parse::ParseStream) -> syn::Result<T>;
+
+    fn missing(input: syn::parse::ParseStream, field: &'static str) -> syn::Result<T> {
+        Err(syn::Error::new(
+            input.span(),
+            format!("missing field `{field}`"),
+        ))
+    }
+
+    fn duplicate(meta: &syn::meta::ParseNestedMeta, field: &'static str) -> syn::Result<T> {
+        Err(meta.error(format!("duplicate field `{field}`")))
     }
 }
 
-impl Parse for syn::Expr {
-    fn parse(input: &syn::parse::ParseBuffer) -> syn::Result<Self> {
-        input.parse()
-    }
-}
-
-impl<T> crate::Parse for Option<T>
+impl<T> Value<Self> for Option<T>
 where
     T: syn::parse::Parse,
 {
-    fn parse(input: &syn::parse::ParseBuffer) -> syn::Result<Self> {
+    fn try_parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
         if input.is_empty() {
             Ok(None)
         } else {
@@ -26,8 +52,8 @@ where
         }
     }
 
-    fn expect(_name: &str, value: Option<Self>, _input: &syn::DeriveInput) -> syn::Result<Self> {
-        Ok(value.unwrap_or_default())
+    fn missing(_input: syn::parse::ParseStream, _field: &'static str) -> syn::Result<Self> {
+        Ok(None)
     }
 }
 
@@ -77,3 +103,252 @@ where
 // fn variant_pattern_default(ident: Ident, ty: Ty) -> ! {}
 // fn field_pattern_default(ident: Ident, ty: Ty) -> ! {}
 // fn field_with_default(ident: Ident, ty: Ty) -> ! {}
+
+impl_value!(syn::parse[Nothing]);
+
+impl_value!(syn [
+    Type
+    Macro
+
+    BinOp
+    Expr
+    FnArg
+    ForeignItem
+    GenericArgument
+    GenericParam
+    ImplItem
+    Item
+    Lit
+    Member
+    Meta
+    RangeLimits
+    ReturnType
+    StaticMutability
+    Stmt
+    TraitBoundModifier
+    TraitItem
+    TypeParamBound
+    UnOp
+    UseTree
+    Visibility
+    WherePredicate
+    Abi
+    AngleBracketedGenericArguments
+    Arm
+    BareFnArg
+    Block
+    BoundLifetimes
+    ConstParam
+    DeriveInput
+    ExprArray
+    ExprAssign
+    ExprAsync
+    ExprAwait
+    ExprBinary
+    ExprBlock
+    ExprBreak
+    ExprCall
+    ExprCast
+    ExprClosure
+    ExprConst
+    ExprContinue
+    ExprField
+    ExprForLoop
+    ExprIf
+    ExprIndex
+    ExprInfer
+    ExprLet
+    ExprLit
+    ExprLoop
+    ExprMacro
+    ExprMatch
+    ExprMethodCall
+    ExprParen
+    ExprPath
+    ExprRange
+    ExprReference
+    ExprRepeat
+    ExprReturn
+    ExprStruct
+    ExprTry
+    ExprTryBlock
+    ExprTuple
+    ExprUnary
+    ExprUnsafe
+    ExprWhile
+    ExprYield
+    FieldValue
+    FieldsNamed
+    FieldsUnnamed
+    File
+    ForeignItemFn
+    ForeignItemMacro
+    ForeignItemStatic
+    ForeignItemType
+    Generics
+    Ident
+    ImplItemConst
+    ImplItemFn
+    ImplItemMacro
+    ImplItemType
+    Index
+    ItemConst
+    ItemEnum
+    ItemExternCrate
+    ItemFn
+    ItemForeignMod
+    ItemImpl
+    ItemMacro
+    ItemMod
+    ItemStatic
+    ItemStruct
+    ItemTrait
+    ItemTraitAlias
+    ItemType
+    ItemUnion
+    ItemUse
+    Label
+    Lifetime
+    LifetimeParam
+    LitBool
+    LitByte
+    LitByteStr
+    LitCStr
+    LitChar
+    LitFloat
+    LitInt
+    // LitStr
+    MetaList
+    MetaNameValue
+    ParenthesizedGenericArguments
+    PatType
+    Path
+    PathSegment
+    Receiver
+    Signature
+    TraitBound
+    TraitItemConst
+    TraitItemFn
+    TraitItemMacro
+    TraitItemType
+    TypeArray
+    TypeBareFn
+    TypeGroup
+    TypeImplTrait
+    TypeInfer
+    TypeMacro
+    TypeNever
+    TypeParam
+    TypeParen
+    TypePath
+    TypePtr
+    TypeReference
+    TypeSlice
+    TypeTraitObject
+    TypeTuple
+    Variant
+    WhereClause
+]);
+
+impl_value!(syn::token [
+    Box
+    Macro
+    Type
+
+    Abstract
+    And
+    AndAnd
+    AndEq
+    As
+    Async
+    At
+    Auto
+    Await
+    Become
+    Break
+    Caret
+    CaretEq
+    Colon
+    Comma
+    Const
+    Continue
+    Crate
+    Default
+    Do
+    Dollar
+    Dot
+    DotDot
+    DotDotDot
+    DotDotEq
+    Dyn
+    Else
+    Enum
+    Eq
+    EqEq
+    Extern
+    FatArrow
+    Final
+    Fn
+    For
+    Ge
+    Gt
+    If
+    Impl
+    In
+    LArrow
+    Le
+    Let
+    Loop
+    Lt
+    Match
+    Minus
+    MinusEq
+    Mod
+    Move
+    Mut
+    Ne
+    Not
+    Or
+    OrEq
+    OrOr
+    Override
+    PathSep
+    Percent
+    PercentEq
+    Plus
+    PlusEq
+    Pound
+    Priv
+    Pub
+    Question
+    RArrow
+    Ref
+    Return
+    SelfType
+    SelfValue
+    Semi
+    Shl
+    ShlEq
+    Shr
+    ShrEq
+    Slash
+    SlashEq
+    Star
+    StarEq
+    Static
+    Struct
+    Super
+    Tilde
+    Trait
+    Try
+    Typeof
+    Underscore
+    Union
+    Unsafe
+    Unsized
+    Use
+    Virtual
+    Where
+    While
+    Yield
+]);

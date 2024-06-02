@@ -3,7 +3,7 @@
 #![allow(unused_assignments)]
 
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{quote, ToTokens};
 use syn::{parse_macro_input, Data, DeriveInput};
 
 const DEFINE: &str = "define";
@@ -12,40 +12,36 @@ const ATTRIBUTES: &str = "attributes";
 fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
     let ident = &input.ident;
     let Data::Struct(ref data) = input.data else {
+        // TODO: Support enums
         return Err(syn::Error::new_spanned(input, "expected struct"));
     };
 
+    let mut attributes = vec![];
     for attr in &input.attrs {
         if !attr.path().is_ident(DEFINE) {
             continue;
         }
 
-        let mut attributes = vec![];
-        match &attr.meta {
-            syn::Meta::Path(meta) => todo!(),
-            syn::Meta::List(meta) => {
+        attr.parse_nested_meta(|meta| {
+            if meta.path.is_ident(ATTRIBUTES) {
                 meta.parse_nested_meta(|meta| {
-                    if meta.path.is_ident(ATTRIBUTES) {
-                        meta.parse_nested_meta(|meta| {
-                            let Some(ident) = meta.path.get_ident() else {
-                                return Err(syn::Error::new_spanned(
-                                    &meta.path,
-                                    "expected identifier",
-                                ));
-                            };
-
-                            attributes.push(ident.clone());
-                            Ok(())
-                        })?;
-                    }
+                    let ident = meta.path.require_ident()?;
+                    attributes.push(ident.clone());
                     Ok(())
                 })?;
-            }
-            syn::Meta::NameValue(meta) => todo!(),
-        }
 
-        // dbg!(attributes);
+                return Ok(());
+            }
+
+            let path = meta.path.to_token_stream().to_string().replace(' ', "");
+            Err(meta.error(format!("unknown container attribute `{path}`")))
+        })?;
     }
+
+    let attributes = attributes.iter().map(|ident| {
+        let ident = ident.to_string();
+        quote! { #ident }
+    });
 
     let fields_options = data.fields.iter().map(|field| {
         let ident = &field.ident.as_ref().unwrap();
@@ -62,8 +58,13 @@ fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
         quote! {
             if meta.path.is_ident(#name) {
                 let value = meta.value()?;
-                let value = <#ty as define::Parse>::parse(value)?;
-                #ident = Some(value);
+                let value = <#ty as ::define::Value::<#ty>>::try_parse(value)?;
+                #ident = match #ident {
+                    Some(_) => Some(<#ty as ::define::Value<#ty>>::duplicate(&meta, #name)?),
+                    None => Some(value),
+                };
+
+                return Ok(());
             }
         }
     });
@@ -73,7 +74,10 @@ fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
         let name = ident.to_string();
         let ty = &field.ty;
         quote! {
-            let #ident = <#ty as define::Parse>::expect(#name, #ident, &input)?;
+            let #ident = match #ident {
+                Some(value) => value,
+                None => <#ty as ::define::Value<#ty>>::missing(input, #name)?,
+            };
         }
     });
 
@@ -85,25 +89,35 @@ fn expand_derive_define(input: &DeriveInput) -> syn::Result<TokenStream> {
     });
 
     Ok(quote! {
-        impl #ident {
-            fn extract_attributes(input: &syn::DeriveInput) -> syn::Result<Self> {
-                #(#fields_options)*
-                for attr in &input.attrs {
-                    attr.parse_nested_meta(|meta| {
-                        #(#parse_meta)*
-                        Ok(())
-                    })?;
+        const _: () = {
+            impl #ident {
+                fn extract_attributes(input: syn::parse::ParseStream) -> syn::Result<Self> {
+                    let derive_input = <syn::DeriveInput as syn::parse::Parse>::parse(input).unwrap();
+
+                    #(#fields_options)*
+                    for attr in &derive_input.attrs {
+                        if !vec![#(#attributes),*].iter().any(|ident| attr.path().is_ident(ident)) {
+                            continue;
+                        }
+
+                        attr.parse_nested_meta(|meta| {
+                            #(#parse_meta)*
+
+                            let path = quote::ToTokens::to_token_stream(&meta.path).to_string().replace(' ', "");
+                            Err(meta.error(format!("unknown container attribute `{path}`")))
+                        })?;
+                    }
+
+                    #(#unwrap)*
+
+                    let this = Self {
+                        #(#fields)*
+                    };
+
+                    Ok(this)
                 }
-
-                #(#unwrap)*
-
-                let this = Self {
-                    #(#fields)*
-                };
-
-                Ok(this)
             }
-        }
+        };
     })
 }
 
