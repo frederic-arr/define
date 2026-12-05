@@ -1,3 +1,6 @@
+// Copyright (c) The Nanoid Provider for Terraform authors
+// SPDX-License-Identifier: MPL-2.0
+
 mod impls;
 
 pub use define_derive::Define;

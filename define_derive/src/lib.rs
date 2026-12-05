@@ -1,4 +1,7 @@
 #![allow(dead_code)]
+// Copyright (c) The Nanoid Provider for Terraform authors
+// SPDX-License-Identifier: MPL-2.0
+
 #![allow(unused_variables)]
 #![allow(unused_assignments)]
 

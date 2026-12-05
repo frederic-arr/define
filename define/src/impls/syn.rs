@@ -1,3 +1,6 @@
+// Copyright (c) The Nanoid Provider for Terraform authors
+// SPDX-License-Identifier: MPL-2.0
+
 use super::impl_value;
 
 impl_value!(@impl for Parse: syn::parse[Nothing]);

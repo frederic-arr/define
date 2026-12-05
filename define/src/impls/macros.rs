@@ -1,3 +1,6 @@
+// Copyright (c) The Nanoid Provider for Terraform authors
+// SPDX-License-Identifier: MPL-2.0
+
 macro_rules! impl_value {
     (@impl _: $input:ident as $ty:ty => $block:block) => {
         ::paste::paste! {
